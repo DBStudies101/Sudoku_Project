@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#eceeea" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Sudoku with puzzles graded by the logic they need." />
+    <title>Sudoku</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script>
+      // Set the theme before the page paints, so a dark-mode player never sees a flash of light
+      (function () {
+        try {
+          var saved = localStorage.getItem('sudoku:theme');
+          var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <main id="app" class="app">
+      <header class="top">
+        <div class="title">
+          <h1 class="mark">Sudoku</h1>
+          <span id="clock" class="clock" role="timer" aria-label="Time played">0:00</span>
+          <div class="icons">
+            <button id="sound" class="icon" type="button" aria-pressed="false" aria-label="Turn sound off">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
+                <g class="waves"><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></g>
+                <g class="cross"><path d="m22 9-6 6"/><path d="m16 9 6 6"/></g>
+              </svg>
+            </button>
+            <button id="theme" class="icon" type="button" aria-label="Switch to dark mode">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path class="moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+                <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="levels" class="levels" role="radiogroup" aria-label="Difficulty">
+          <button type="button" role="radio" aria-checked="true" data-level="easy">Easy</button>
+          <button type="button" role="radio" aria-checked="false" data-level="medium">Medium</button>
+          <button type="button" role="radio" aria-checked="false" data-level="hard">Hard</button>
+          <button type="button" role="radio" aria-checked="false" data-level="expert">Expert</button>
+        </div>
+      </header>
+
+      <section class="table" aria-label="Puzzle">
+        <div id="board" class="board" role="grid" aria-label="Sudoku board"></div>
+      </section>
+
+      <section class="controls">
+        <div id="tools" class="tools">
+          <button type="button" class="tool" data-action="undo">Undo</button>
+          <button type="button" class="tool" data-action="redo">Redo</button>
+          <button type="button" class="tool" data-action="notes" aria-pressed="false">Notes</button>
+          <button type="button" class="tool" data-action="fill">Fill notes</button>
+          <button type="button" class="tool" data-action="hint">Hint</button>
+        </div>
+        <div id="pad" class="pad" aria-label="Number pad"></div>
+        <p id="status" class="status" aria-live="polite"></p>
+        <button id="new" class="primary" type="button">New puzzle</button>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

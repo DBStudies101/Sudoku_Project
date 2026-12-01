@@ -1,0 +1,302 @@
+/* Sudoku: stone and ink, by day; slate and lamplight, by night.
+   Alternating tints show the nine boxes, so the lines between them can stay quiet.
+   Every colour lives in these variables, so a theme is just a different set of values. */
+
+:root {
+  color-scheme: light;
+  --stone: #eceeea;  /* page */
+  --card: #f8faf7;   /* board squares, keys */
+  --tint: #e3e9e5;  /* alternate boxes */
+  --line: #c8d2cc;  /* lines between cells */
+  --edge: #5f7480;  /* lines between boxes, quiet text */
+  --ink: #1c2a38;   /* given numbers and text */
+  --pencil: #2e6aa3; /* numbers you enter */
+  --lamp: #f2b84b;  /* selection and light */
+  --brick: #b83a26; /* conflicts */
+  --hover: #ffffff; /* a button under the pointer */
+
+  /* highlight layers over a cell, weakest to strongest */
+  --peer: rgba(28, 42, 56, 0.07);
+  --same: rgba(46, 106, 163, 0.2);
+  --conflict-bg: rgba(184, 58, 38, 0.16);
+  --select: rgba(242, 184, 75, 0.55);
+
+  --font: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --size: min(92vw, 50vh, 560px);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --stone: #12171c;
+  --card: #1c242b;
+  --tint: #26313a;   /* in the dark the alternate boxes are the lighter ones */
+  --line: #35424d;
+  --edge: #93a7b2;
+  --ink: #e8eef0;
+  --pencil: #76b4ec;
+  --lamp: #f2b84b;
+  --brick: #ff8070;
+  --hover: #27323b;
+
+  --peer: rgba(232, 238, 240, 0.06);
+  --same: rgba(118, 180, 236, 0.22);
+  --conflict-bg: rgba(255, 128, 112, 0.2);
+  --select: rgba(242, 184, 75, 0.4);
+}
+
+@supports (height: 1dvh) {
+  :root { --size: min(92vw, 50dvh, 560px); }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--stone);
+  color: var(--ink);
+  font-family: var(--font);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+
+/* ---------- layout ---------- */
+
+.app {
+  min-height: 100vh;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+@supports (height: 1dvh) { .app { min-height: 100dvh; } }
+
+.top { width: var(--size); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+
+.title { width: 100%; display: flex; align-items: baseline; gap: 12px; }
+.mark { margin: 0; font-size: 1.7rem; font-weight: 700; letter-spacing: -0.01em; }
+.clock { font-size: 1.1rem; font-weight: 700; color: var(--edge); font-variant-numeric: tabular-nums; }
+
+.icons { margin-left: auto; align-self: center; display: flex; gap: 2px; }
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--edge);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.icon svg { width: 21px; height: 21px; }
+.icon:hover { background: var(--tint); color: var(--ink); }
+.icon[aria-pressed="true"] .waves, .icon[aria-pressed="false"] .cross { display: none; } /* pressed = muted */
+:root[data-theme="dark"] .moon, :root:not([data-theme="dark"]) .sun { display: none; }   /* show the one you would switch to */
+
+.levels { display: flex; gap: 4px; padding: 4px; background: var(--tint); border-radius: 12px; }
+
+.levels button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--edge);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.levels button:hover { color: var(--ink); }
+.levels button[aria-checked="true"] { background: var(--ink); color: var(--card); }
+
+.controls { width: var(--size); display: grid; gap: 12px; }
+
+/* ---------- the board ---------- */
+
+.board {
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--card);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.cell {
+  --overlay: transparent;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background-color: var(--card);
+  background-image: linear-gradient(var(--overlay), var(--overlay));
+  font-size: calc(var(--size) * 0.06);
+  line-height: 1;
+  color: var(--pencil);
+  cursor: pointer;
+}
+
+.cell.tint { background-color: var(--tint); }
+.cell.edge-r { border-right: 2px solid var(--edge); }
+.cell.edge-b { border-bottom: 2px solid var(--edge); }
+.cell:nth-child(9n) { border-right: 0; }
+.cell:nth-child(n + 73) { border-bottom: 0; }
+
+.cell.given { font-weight: 700; color: var(--ink); }
+
+/* Pencil marks: a 3 by 3 mini-grid in the cell, each digit always in the same spot */
+.cell.has-notes { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 2px; }
+.cell i { display: grid; place-items: center; font-style: normal; font-size: calc(var(--size) * 0.03); line-height: 1; color: var(--edge); }
+
+/* Layered from weakest to strongest, so the strongest state always wins */
+.cell.peer { --overlay: var(--peer); }
+.cell.same { --overlay: var(--same); }
+.cell.conflict { --overlay: var(--conflict-bg); color: var(--brick); }
+.cell.selected { --overlay: var(--select); box-shadow: inset 0 0 0 3px var(--lamp); }
+
+/* A hint rings the cell it points at */
+.cell.flash { animation: flash 0.9s ease-out; }
+@keyframes flash {
+  0%   { box-shadow: inset 0 0 0 3px var(--lamp), inset 0 0 26px 10px rgba(242, 184, 75, 0.95); }
+  100% { box-shadow: inset 0 0 0 3px var(--lamp), inset 0 0 0 0 rgba(242, 184, 75, 0); }
+}
+
+/* A number you enter settles into place */
+.cell.pop { animation: settle 0.16s ease-out; }
+@keyframes settle { from { transform: scale(0.82); } to { transform: scale(1); } }
+
+/* A finished row, column or box lights up cell by cell. --delay staggers the cells,
+   and the sound effect uses the same spacing so the two stay in time. */
+.cell { position: relative; }
+
+.cell.wave { z-index: 2; animation: wave 0.6s ease-out var(--delay, 0ms) backwards; }
+@keyframes wave {
+  0%   { transform: scale(1);    box-shadow: inset 0 0 0 100px rgba(242, 184, 75, 0); }
+  40%  { transform: scale(1.16); box-shadow: inset 0 0 0 100px rgba(242, 184, 75, 0.6), 0 0 14px rgba(242, 184, 75, 0.8); }
+  100% { transform: scale(1);    box-shadow: inset 0 0 0 100px rgba(242, 184, 75, 0); }
+}
+
+/* The whole board lights up in a diagonal sweep when the puzzle is solved */
+.cell.sweep { z-index: 2; animation: sweep 1s ease-in-out var(--delay, 0ms) backwards; }
+@keyframes sweep {
+  0%   { transform: scale(1);    box-shadow: inset 0 0 0 100px rgba(242, 184, 75, 0); }
+  35%  { transform: scale(1.22); box-shadow: inset 0 0 0 100px rgba(242, 184, 75, 0.8), 0 0 22px rgba(242, 184, 75, 0.9); }
+  100% { transform: scale(1);    box-shadow: inset 0 0 0 100px rgba(242, 184, 75, 0); }
+}
+
+.board.solved { border-color: var(--lamp); }
+
+/* ---------- tools, number pad and buttons ---------- */
+
+.tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+
+.tool {
+  min-height: 46px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.tool:hover:not(:disabled) { background: var(--hover); }
+.tool:disabled { opacity: 0.4; cursor: default; }
+.tool[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+
+/* While notes are on, the pad writes pencil marks, so it steps back visually */
+.notes-mode .pad .key:not(.erase) { color: var(--edge); font-size: 1.25rem; }
+
+.pad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+
+.key {
+  position: relative;
+  min-height: 56px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font: inherit;
+  font-size: 1.6rem;
+  color: var(--pencil);
+  cursor: pointer;
+  transition: background 0.12s, transform 0.12s;
+}
+
+.key:hover { background: var(--hover); }
+.key:active { transform: translateY(1px); }
+.key .left { position: absolute; top: 6px; right: 8px; font-size: 0.72rem; font-weight: 700; color: var(--edge); }
+.key.done { opacity: 0.45; }
+.key.erase { font-size: 1rem; font-weight: 700; color: var(--ink); }
+
+.status { margin: 0; min-height: 1.4em; font-size: 1rem; color: var(--edge); }
+
+.primary {
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--card);
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+
+.primary:active { transform: translateY(1px); }
+.app[aria-busy="true"] .primary { opacity: 0.6; }
+
+/* ---------- desktop: board on the left, controls on the right ---------- */
+
+@media (min-width: 900px) and (min-height: 560px) {
+  :root { --size: min(70vh, 600px); }
+
+  .app {
+    max-width: none;
+    display: grid;
+    grid-template-columns: auto minmax(300px, 380px);
+    grid-template-areas: "board top" "board controls";
+    grid-template-rows: auto auto;
+    justify-content: center;
+    align-content: center;
+    column-gap: 64px;
+    row-gap: 28px;
+  }
+
+  .top { grid-area: top; width: 100%; flex-direction: column; align-items: flex-start; align-self: end; gap: 14px; }
+  .table { grid-area: board; }
+  .controls { grid-area: controls; width: 100%; align-self: start; }
+  .mark { font-size: 2.2rem; }
+  .pad { grid-template-columns: repeat(3, 1fr); }
+  .key.erase { grid-column: 1 / -1; min-height: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
